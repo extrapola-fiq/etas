@@ -2183,6 +2183,8 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
         });
 
         setTag(); drawProgress();
+        // partidas guardadas con versiones anteriores: sin "MODULO" en el historial
+        lv.log = lv.log.map(([t,c]) => [t.replace(/^M[OÓ]DULO\s*\d+\s*\.\s*/i, ""), c]);
         lv.log.forEach(([t,c]) => line(t, c, false));
         if(lv.phase === "fin"){ finish(); return; }
         if(lv.booted){ showPanel(); ask(); return; }
