@@ -1210,7 +1210,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
     const cur = state.introDone ? Math.min(state.level || 0, 3) : -1;
     const mode = sv[3] ? "found" : sv[2] ? "signal" : sv[1] ? "erratic" : sv[0] ? "noise" : "off";
     const READ = { off:["RADAR SIN ENERGIA","dead"], noise:["SEÑAL ILEGIBLE","warn"], erratic:["LECTURAS ERRATICAS","warn"],
-                   signal:["INTERFERENCIA DETECTADA","warn"], found:["ORIGEN LOCALIZADO",""] }[mode];
+                   signal:[(state.l4 && state.l4.phase && state.l4.phase !== "puntos") ? "SEÑAL LIMPIA" : "RECEPTOR SATURADO","warn"], found:["ORIGEN LOCALIZADO",""] }[mode];
     const rd = document.getElementById("scopeRead");
     rd.textContent = READ[0]; rd.className = "scope-read " + READ[1];
 
@@ -1222,7 +1222,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
         else { cls="ck-bad"; st="Falla"; }
       }else{
         if(sv[3]){ cls="ck-ok"; st="Origen hallado"; }
-        else if(sv[2]){ cls="ck-fix"; st="Recibiendo señal"; }
+        else if(sv[2]){ cls="ck-fix"; st="En reparación"; }
         else { cls="ck-off"; st="Sin señal"; }
       }
       // los sistemas que todavía no se alcanzaron no muestran su nombre
@@ -1474,7 +1474,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
       mount(stage, api){
         const SENTENCES = BLOCKS[state.m|0];
         const BOOT = [
-          ["MODULO 2 . UNIDAD DE CONTROL","dim"],
+          ["UNIDAD DE CONTROL","dim"],
           ["PRUEBA DE MEMORIA ....... 4096 PALABRAS OK","dim"],
           ["LECTORA DE TARJETAS ..... ERROR","err"],
           ["PROGRAMA DE ACCESO: SE REQUIEREN 4 SENTENCIAS",""]
@@ -1985,25 +1985,20 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
         const crt = $("div","crt");
         crt.innerHTML = `
-          <div class="crt-label"><span></span><span class="alarm-tag"></span></div>
-          <div class="screen split">
-            <div class="pane-a" hidden>
+          <div class="screen s3seq">
             <div class="vib-panel" hidden>
               <div class="code-title"><span>LISTA DE VIBRACIONES</span><span>1 CUADRO = 100 KM</span></div>
               <ol class="vib">${D.lista.map((p,i)=>`<li><span>${String(i+1).padStart(2,"0")} </span>${pad(p)}</li>`).join("")}</ol>
               <div class="radio" hidden></div>
             </div>
-            </div>
-            <hr class="rule vib-rule split-rule" hidden>
-            <div class="pane-b">
-            <div class="term" aria-live="polite"></div>
+            <hr class="rule vib-rule" hidden>
+            <div class="term t3" aria-live="polite"></div>
             <label class="prompt" hidden>
               <span class="ps"></span>
               <input type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="60" aria-label="Respuesta">
             </label>
             <hr class="rule">
             <div class="progress" aria-label="Avance del receptor"></div>
-            </div>
           </div>`;
         const screen = crt.querySelector(".screen");
         const panel = crt.querySelector(".vib-panel");
@@ -2031,16 +2026,12 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
         function line(t, cls, store=true){
           const p = $("p", cls||"", null); p.textContent = t; term.appendChild(p);
-          term.scrollTop = term.scrollHeight;
+          screen.scrollTop = screen.scrollHeight;
           if(store){ lv.log.push([t, cls||""]); if(lv.log.length>80) lv.log.shift(); save(); }
         }
-        function setTag(){
-          const sat = lv.phase === "puntos";
-          tag.textContent = sat ? "Receptor saturado" : "Señal limpia";
-          tag.classList.toggle("on", sat);
-        }
+        function setTag(){}   // el estado del receptor se ve en el panel izquierdo, debajo del radar
         function showPanel(){
-          panel.hidden = false; vibRule.hidden = false; panel.parentElement.hidden = false;
+          panel.hidden = false; vibRule.hidden = false;
           if(lv.phase === "origen" || lv.phase === "fin"){
             radioBox.hidden = false;
             radioBox.textContent = `ERROR DEL RECEPTOR: ${D.errorKm} KM`;
@@ -2060,6 +2051,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           if(!P){ prompt.hidden = true; return; }
           ps.textContent = P;
           prompt.hidden = false; input.disabled = false; input.value = "";
+          screen.scrollTop = screen.scrollHeight;
           setTimeout(()=>input.focus({preventScroll:true}), 30);
         }
         function reject(msg, retry){
@@ -2197,7 +2189,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
         // arranque: receptor saturado (guiño a las alarmas 1201/1202 del Apollo 11)
         const BOOT = [
-          ["MODULO 4 . RECEPTOR DE VIBRACIONES","dim"],
+          ["RECEPTOR DE VIBRACIONES","dim"],
           ["RECEPTOR EN (0, 0) . ANTENA AL NORTE","dim"],
           ["1202 PROGRAM ALARM","err"],
           ["RECEPTOR SATURADO: DEMASIADAS LECTURAS","err"],
