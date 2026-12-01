@@ -1975,6 +1975,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
         }
         const lv = state.l4 = state.l4 || { booted:false, phase:"puntos", entries:[], log:[], solved:false };
         if(!Array.isArray(lv.entries)) lv.entries = [];
+        if(lv.entries.length >= D.sobreviven.length) lv.entries = [];
         if(!["puntos","clave","origen","fin"].includes(lv.phase)) lv.phase = "puntos";
         if(lv.phase === "clave" && !CLAVE_L4) lv.phase = "origen";
 
@@ -2047,7 +2048,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           prog.innerHTML = `FASE <b class="${f1}">1</b><b class="${f2}">2</b><span>${extra}</span>`;
         }
         function ask(){
-          const P = { puntos: lv.entries.length ? `PUNTO ${lv.entries.length+1} O FIN >` : "PUNTO 1 >", clave:"CLAVE >", origen:"ORIGEN >" }[lv.phase];
+          const P = { puntos:`PUNTO ${lv.entries.length+1} >`, clave:"CLAVE >", origen:"ORIGEN >" }[lv.phase];
           if(!P){ prompt.hidden = true; return; }
           ps.textContent = P;
           prompt.hidden = false; input.disabled = false; input.value = "";
@@ -2113,8 +2114,17 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
               lv.entries = []; save(); sfx.click(); drawProgress();
               line("   CARGA BORRADA . EMPIECE DE NUEVO", "dim"); ask(); return;
             }
-            if(v === "FIN"){
-              if(!lv.entries.length){ sfx.bad(); line("   NO HAY PUNTOS CARGADOS", "err"); ask(); return; }
+            const pts = parsePoints(v);
+            if(!pts){ sfx.bad(); line("   ESCRIBA CADA PUNTO COMO X,Y . POR EJEMPLO 7,-2", "err"); ask(); return; }
+            const NEED = D.sobreviven.length;
+            pts.forEach(p=>{
+              if(lv.entries.length >= NEED) return;
+              if(lv.entries.some(e => key(e) === key(p))) line(`   ${fmt(p)} YA ESTA CARGADO`, "dim");
+              else lv.entries.push(p);
+            });
+            if(lv.entries.length >= NEED){
+              // con el último punto la consola verifica sola
+              sfx.click(); save(); drawProgress(); light(null);
               prompt.hidden = true; input.disabled = true;
               line("ANALIZANDO SEÑAL ...", "dim");
               setTimeout(()=>{
@@ -2140,13 +2150,6 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
               }, 1100);
               return;
             }
-            const pts = parsePoints(v);
-            if(!pts){ sfx.bad(); line("   ESCRIBA CADA PUNTO COMO X,Y . POR EJEMPLO 7,-2", "err"); ask(); return; }
-            pts.forEach(p=>{
-              if(lv.entries.some(e => key(e) === key(p))) line(`   ${fmt(p)} YA ESTA CARGADO`, "dim");
-              else if(lv.entries.length >= 20) line("   DEMASIADOS PUNTOS . ESCRIBA FIN O BORRAR", "err");
-              else lv.entries.push(p);
-            });
             sfx.click(); save(); drawProgress(); light(null); ask();
             return;
           }
@@ -2184,7 +2187,9 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
         setTag(); drawProgress();
         // partidas guardadas con versiones anteriores: sin "MODULO" en el historial
-        lv.log = lv.log.map(([t,c]) => [t.replace(/^M[OÓ]DULO\s*\d+\s*\.\s*/i, ""), c]);
+        lv.log = lv.log.map(([t,c]) => [t.replace(/^M[OÓ]DULO\s*\d+\s*\.\s*/i, "")
+            .replace("CARGUE LOS PUNTOS QUE SOBREVIVEN, UNO POR LINEA.", `CARGUE LOS ${D.sobreviven.length} PUNTOS QUE SOBREVIVEN, UNO POR LINEA.`)
+            .replace("ESCRIBA FIN PARA VERIFICAR O BORRAR PARA EMPEZAR DE NUEVO.", "ESCRIBA BORRAR PARA EMPEZAR DE NUEVO."), c]);
         lv.log.forEach(([t,c]) => line(t, c, false));
         if(lv.phase === "fin"){ finish(); return; }
         if(lv.booted){ showPanel(); ask(); return; }
@@ -2212,8 +2217,8 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           }else{
             lv.booted = true; save();
             showPanel();
-            line("CARGUE LOS PUNTOS QUE SOBREVIVEN, UNO POR LINEA.", "");
-            line("ESCRIBA FIN PARA VERIFICAR O BORRAR PARA EMPEZAR DE NUEVO.", "");
+            line(`CARGUE LOS ${D.sobreviven.length} PUNTOS QUE SOBREVIVEN, UNO POR LINEA.`, "");
+            line("ESCRIBA BORRAR PARA EMPEZAR DE NUEVO.", "");
             ask();
           }
         })();
