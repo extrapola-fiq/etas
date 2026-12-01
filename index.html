@@ -879,53 +879,55 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
     ["JUMP","INPUT","MOVE","ADD"]            // mariposa 8
   ];
   const PUZZLES = [
+    /* Niveles del documento "Relé 70 — los 8 niveles y sus soluciones" (puzzle v4).
+       M = volador, G = saltador, V = rastrero. Solución única, verificada. */
     /* mariposa 1 */ {
       ini:{M:0, G:1, V:2},
-      rej:{M:3, G:4, V:6},
-      sens:[ {num:57, r:{M:"U", G:"R", V:"L"}},     // alfa
-             {num:28, r:{M:"U", G:"U", V:"R"}} ]    // beta
+      rej:{M:2, G:1, V:10},
+      sens:[ {num:2, r:{M:"R", G:"L", V:"R"}},
+             {num:1, r:{M:"U", G:"L", V:"L"}} ]
     },
     /* mariposa 2 */ {
-      ini:{M:4, G:7, V:5},
-      rej:{M:8, G:7, V:9},
-      sens:[ {num:14, r:{M:"D", G:"U", V:"D"}},     // alfa
-             {num:46, r:{M:"L", G:"D", V:"R"}} ]    // beta
+      ini:{M:0, G:1, V:2},
+      rej:{M:2, G:10, V:6},
+      sens:[ {num:3, r:{M:"U", G:"R", V:"U"}},
+             {num:4, r:{M:"D", G:"D", V:"R"}} ]
     },
     /* mariposa 3 */ {
-      ini:{M:2, G:1, V:4},
-      rej:{M:10, G:4, V:3},
-      sens:[ {num:38, r:{M:"L", G:"R", V:"U"}},     // alfa
-             {num:7, r:{M:"D", G:"U", V:"U"}} ]    // beta
+      ini:{M:1, G:4, V:7},
+      rej:{M:0, G:1, V:6},
+      sens:[ {num:6, r:{M:"U", G:"L", V:"U"}},
+             {num:5, r:{M:"U", G:"U", V:"R"}} ]
     },
     /* mariposa 4 */ {
-      ini:{M:4, G:2, V:1},
-      rej:{M:5, G:7, V:8},
-      sens:[ {num:60, r:{M:"R", G:"D", V:"L"}},     // alfa
-             {num:12, r:{M:"L", G:"D", V:"D"}} ]    // beta
+      ini:{M:7, G:1, V:4},
+      rej:{M:5, G:0, V:9},
+      sens:[ {num:8, r:{M:"L", G:"R", V:"D"}},
+             {num:7, r:{M:"U", G:"D", V:"D"}} ]
     },
     /* mariposa 5 */ {
-      ini:{M:3, G:6, V:4},
-      rej:{M:2, G:0, V:1},
-      sens:[ {num:3, r:{M:"U", G:"L", V:"L"}},     // alfa
-             {num:34, r:{M:"U", G:"U", V:"L"}} ]    // beta
+      ini:{M:0, G:1, V:2},
+      rej:{M:7, G:5, V:0},
+      sens:[ {num:9, r:{M:"D", G:"D", V:"U"}},
+             {num:10, r:{M:"D", G:"L", V:"L"}} ]
     },
     /* mariposa 6 */ {
-      ini:{M:4, G:1, V:2},
-      rej:{M:7, G:5, V:8},
-      sens:[ {num:24, r:{M:"D", G:"L", V:"D"}},     // alfa
-             {num:9, r:{M:"D", G:"L", V:"L"}} ]    // beta
+      ini:{M:1, G:2, V:0},
+      rej:{M:0, G:1, V:2},
+      sens:[ {num:11, r:{M:"U", G:"L", V:"R"}},
+             {num:12, r:{M:"D", G:"L", V:"U"}} ]
     },
     /* mariposa 7 */ {
-      ini:{M:0, G:4, V:1},
-      rej:{M:4, G:2, V:0},
-      sens:[ {num:25, r:{M:"R", G:"R", V:"U"}},     // alfa
-             {num:49, r:{M:"R", G:"U", V:"D"}} ]    // beta
+      ini:{M:8, G:7, V:6},
+      rej:{M:3, G:4, V:6},
+      sens:[ {num:13, r:{M:"U", G:"R", V:"L"}},
+             {num:5, r:{M:"U", G:"U", V:"R"}} ]
     },
     /* mariposa 8 */ {
-      ini:{M:8, G:7, V:4},
-      rej:{M:5, G:1, V:0},
-      sens:[ {num:22, r:{M:"U", G:"L", V:"U"}},     // alfa
-             {num:10, r:{M:"L", G:"U", V:"U"}} ]    // beta
+      ini:{M:1, G:4, V:7},
+      rej:{M:9, G:8, V:7},
+      sens:[ {num:15, r:{M:"R", G:"L", V:"D"}},
+             {num:14, r:{M:"D", G:"R", V:"U"}} ]
     }
   ];
 
