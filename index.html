@@ -429,7 +429,8 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
   /* nivel 4: lista de vibraciones y cierre */
   .vib-panel{display:flex; flex-direction:column; gap:10px}
-  .vib{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(13ch,1fr)); gap:2px 16px; font-variant-numeric:tabular-nums}
+  .vib{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3, max-content); gap:4px clamp(28px, 6cqi, 72px); font-variant-numeric:tabular-nums}
+  @media (max-width: 600px){ .vib{grid-template-columns:max-content} }
   .vib li{white-space:pre}
   .vib span{opacity:.5}
   .radio{align-self:flex-start; border:1px solid var(--ph); padding:2px 10px; letter-spacing:.05em}
@@ -932,23 +933,27 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
   ];
 
   /* ---------- nivel 4: origen de la vibración (índice = state.m) ----------
-     Receptor en (0,0), antena al norte. 1 cuadro del mapa = 100 km (coordenadas en cientos de km).
-     Reglas de la fase 1 (las aplican los jugadores; la consola solo valida el resultado):
-       R1  se descarta todo punto con |x| > 9 (900 km)
-       R2  señales partidas: se descartan los dos puntos del par
-       R3  ecos: se descarta el eco
-     Mariposa 1 verificada: cada punto lo tacha una sola regla (el orden no importa)
-     y las 3 circunferencias de 500 km se cortan solo en (4,1).
-     Por ahora todas las mariposas usan estos datos. */
+     MAPA POLAR: cada señal es [distancia en km, rumbo en grados]. Rumbo 0° arriba, sentido horario.
+     Reglas del diario (las aplican los jugadores; la consola solo valida el resultado):
+       1. Ecos     se descarta toda señal a más de 900 km
+       2. Rebotes  dos señales alineadas con el búnker en lados opuestos (rumbos a 180°):
+                   vale la más cercana
+     DATOS FICTICIOS para probar (dic 2026), verificados por script:
+       - cada señal tachada la tacha una sola regla, así que el orden no importa;
+       - trampa: (900 km, 255°) está justo en el límite, no es eco, pero es rebote de (800, 75°);
+       - las 3 sobrevivientes forman un triángulo equilátero: el origen es a la vez el punto
+         a 400 km de las tres y el baricentro, así que sirve para cualquiera de las dos mecánicas.
+     La consola acepta el origen con un margen (ORIGEN_TOL_KM), porque se ubica a ojo. */
   const NIVEL4 = [
-    { // mariposa 1
-      lista:      [[6,-6],[-5,3],[10,3],[1,5],[-13,6],[9,1],[2,10],[-11,-4],[4,-4],[-5,-3],[9,-9],[14,7]],
-      sobreviven: [[1,5],[9,1],[4,-4]],
-      errorKm: 500,
-      origen: [4,1]
+    { // mariposa 1 (ficticia)
+      lista:      [[700,195],[400,15],[1000,30],[500,315],[800,75],[950,120],[900,255],[400,135],[1200,240]],   // máximo 9 señales
+      sobreviven: [[400,15],[400,135],[800,75]],
+      errorKm: 400,
+      origen: [400,75]
     }
     // mariposas 2 a 8: pendientes (mientras tanto usan los datos de la mariposa 1)
   ];
+  const ORIGEN_TOL_KM = 70;   // distancia máxima aceptada entre lo ingresado y el origen real
   /* Clave del facilitador antes de revelar el radio. Vacía = no se pide. Ejemplo: "ORION" */
   const CLAVE_L4 = "";
   /* Texto de la pantalla de cierre */
@@ -1239,7 +1244,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
       let pts = BLIPS[mode] || [];
       if(mode === "found"){
         const D = (typeof NIVEL4 !== "undefined") && (NIVEL4[state.m|0] || NIVEL4[0]);
-        pts = D ? [[D.origen[0]/15, D.origen[1]/15]] : [];
+        if(D){ const r = D.origen[1]*Math.PI/180, k = D.origen[0]/1200; pts = [[k*Math.sin(r), k*Math.cos(r)]]; } else pts = [];
       }
       const T = mode === "erratic" ? 5.5 : 4;
       document.getElementById("blips").innerHTML = pts.map(([x,y],k)=>{
@@ -1975,23 +1980,27 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           stage.appendChild(w);
           return;
         }
-        const lv = state.l4 = state.l4 || { booted:false, phase:"puntos", entries:[], log:[], solved:false };
+        // partidas guardadas con los datos cartesianos viejos: el receptor arranca de cero
+        if(state.l4 && state.l4.polar !== 1) state.l4 = null;
+        const lv = state.l4 = state.l4 || { polar:1, booted:false, phase:"puntos", entries:[], log:[], solved:false };
         if(!Array.isArray(lv.entries)) lv.entries = [];
         if(lv.entries.length >= D.sobreviven.length) lv.entries = [];
         if(!["puntos","clave","origen","fin"].includes(lv.phase)) lv.phase = "puntos";
         if(lv.phase === "clave" && !CLAVE_L4) lv.phase = "origen";
 
-        const key = p => `${p[0]},${p[1]}`;
-        const fmt = p => `(${p[0]}, ${p[1]})`;
-        const pad = p => `(${String(p[0]).padStart(3)},${String(p[1]).padStart(3)})`;
-        const nice = p => `(${String(p[0]).replace("-","−")}, ${String(p[1]).replace("-","−")})`;
+        const ang = t => ((t % 360) + 360) % 360;
+        const key = p => `${p[0]},${ang(p[1])}`;
+        const fmt = p => `${p[0]} KM ${ang(p[1])}°`;
+        const pad = p => `${String(p[0]).padStart(4)} KM ${String(ang(p[1])).padStart(3)}°`;
+        const nice = p => `${p[0]} km · ${ang(p[1])}°`;
+        const toXY = p => { const r = ang(p[1]) * Math.PI / 180; return [p[0]*Math.sin(r), p[0]*Math.cos(r)]; };
 
         const crt = $("div","crt");
         crt.innerHTML = `
           <div class="screen s3seq">
             <div class="vib-panel" hidden>
-              <div class="code-title"><span>LISTA DE VIBRACIONES</span><span>1 CUADRO = 100 KM</span></div>
-              <ol class="vib">${D.lista.map((p,i)=>`<li><span>${String(i+1).padStart(2,"0")} </span>${pad(p)}</li>`).join("")}</ol>
+              <div class="code-title"><span>LISTA DE VIBRACIONES</span><span>DISTANCIA · RUMBO</span></div>
+              <ul class="vib">${D.lista.map(p=>`<li>${pad(p)}</li>`).join("")}</ul>
               <div class="radio" hidden></div>
             </div>
             <hr class="rule vib-rule" hidden>
@@ -2044,13 +2053,13 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           const f1 = lv.phase === "puntos" ? "filled" : "done";
           const f2 = lv.phase === "fin" ? "done" : (lv.phase === "origen" ? "filled" : "");
           let extra = "";
-          if(lv.phase === "puntos") extra = "CARGADOS: " + (lv.entries.length ? lv.entries.map(fmt).join(" ") : "NINGUNO");
+          if(lv.phase === "puntos") extra = "CARGADAS: " + (lv.entries.length ? lv.entries.map(fmt).join(" ") : "NINGUNA");
           if(lv.phase === "clave")  extra = "ESPERANDO CLAVE";
           if(lv.phase === "origen") extra = "";
           prog.innerHTML = `FASE <b class="${f1}">1</b><b class="${f2}">2</b><span>${extra}</span>`;
         }
         function ask(){
-          const P = { puntos:`PUNTO ${lv.entries.length+1} >`, clave:"CLAVE >", origen:"ORIGEN >" }[lv.phase];
+          const P = { puntos:`SEÑAL ${lv.entries.length+1} >`, clave:"CLAVE >", origen:"ORIGEN >" }[lv.phase];
           if(!P){ prompt.hidden = true; return; }
           ps.textContent = P;
           prompt.hidden = false; input.disabled = false; input.value = "";
@@ -2066,7 +2075,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
 
         // "(x, y)", "x,y", "x y"; con paréntesis se aceptan varios puntos en la misma línea
         function parsePoints(raw){
-          const t = raw.replace(/[−–—]/g,"-").replace(/\s+/g," ").trim();
+          const t = raw.replace(/[−–—]/g,"-").replace(/K\s*M|GRADOS?|[°º]/gi," ").replace(/\s*([,;])\s*/g,"$1").replace(/\s+/g," ").replace(/\(\s+/g,"(").replace(/\s+\)/g,")").trim();
           const norm = (a,b) => [(+a)||0, (+b)||0];   // evita el -0
           if(t.includes("(")){
             const re = /\(\s*([+-]?\d+)\s*[,; ]\s*([+-]?\d+)\s*\)/g;
@@ -2083,7 +2092,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           lv.phase = "origen"; save();
           setTag(); showPanel(); drawProgress();
           line(`ERROR DEL RECEPTOR: ${D.errorKm} KM`, "");
-          line("UBIQUE EL ORIGEN DE LA VIBRACION E INGRESELO COMO X,Y", "");
+          line("UBIQUE EL ORIGEN DE LA VIBRACION E INGRESELO COMO DISTANCIA,RUMBO", "");
           ask();
         }
         let finBox = null;
@@ -2117,11 +2126,11 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
               line("   CARGA BORRADA . EMPIECE DE NUEVO", "dim"); ask(); return;
             }
             const pts = parsePoints(v);
-            if(!pts){ sfx.bad(); line("   ESCRIBA CADA PUNTO COMO X,Y . POR EJEMPLO 7,-2", "err"); ask(); return; }
+            if(!pts){ sfx.bad(); line("   ESCRIBA CADA SEÑAL COMO DISTANCIA,RUMBO . POR EJEMPLO 500,45", "err"); ask(); return; }
             const NEED = D.sobreviven.length;
             pts.forEach(p=>{
               if(lv.entries.length >= NEED) return;
-              if(lv.entries.some(e => key(e) === key(p))) line(`   ${fmt(p)} YA ESTA CARGADO`, "dim");
+              if(lv.entries.some(e => key(e) === key(p))) line(`   LA SEÑAL ${fmt(p)} YA ESTA CARGADA`, "dim");
               else lv.entries.push(p);
             });
             if(lv.entries.length >= NEED){
@@ -2136,7 +2145,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
                 const ok = got.size === want.size && [...want].every(k => got.has(k));
                 if(ok){
                   sfx.ok(); light("ok");
-                  line("SEÑAL LIMPIA . LAS LECTURAS FALSAS FUERON DESCARTADAS", "");
+                  line("SEÑAL LIMPIA . ECOS Y REBOTES DESCARTADOS", "");
                   lv.entries = []; save();
                   if(CLAVE_L4){
                     lv.phase = "clave"; save(); setTag(); drawProgress();
@@ -2146,7 +2155,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
                     revealRadio();
                   }
                 }else{
-                  reject("   ERROR . LA SEÑAL SIGUE CONTAMINADA", "VUELVA A CARGAR LOS PUNTOS DESDE EL PRIMERO");
+                  reject("   ERROR . EL RECEPTOR SIGUE SATURADO", "VUELVA A CARGAR LAS SEÑALES DESDE LA PRIMERA");
                   lv.entries = []; save(); drawProgress(); ask();
                 }
               }, 1100);
@@ -2169,29 +2178,34 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           /* ----- fase 2: origen ----- */
           if(lv.phase === "origen"){
             const pts = parsePoints(v);
-            if(!pts || pts.length !== 1){ sfx.bad(); line("   ESCRIBA UN SOLO PUNTO COMO X,Y", "err"); ask(); return; }
+            if(!pts || pts.length !== 1){ sfx.bad(); line("   ESCRIBA EL ORIGEN COMO DISTANCIA,RUMBO", "err"); ask(); return; }
             prompt.hidden = true; input.disabled = true;
             line("TRIANGULANDO ...", "dim");
             setTimeout(()=>{
               if(!term.isConnected) return;
-              if(key(pts[0]) === key(D.origen)){
+              const a = toXY(pts[0]), o = toXY(D.origen);
+              if(Math.hypot(a[0]-o[0], a[1]-o[1]) <= ORIGEN_TOL_KM){
                 sfx.ok();
                 line(`ORIGEN CONFIRMADO EN ${fmt(D.origen)}`, "");
                 line("FIN DE LA TRANSMISION", "");
                 finish();
               }else{
-                reject("   ERROR . NO HAY VIBRACION EN ESE PUNTO");
+                reject("   ERROR . NO HAY VIBRACION EN ESE LUGAR");
                 ask();
               }
             }, 900);
           }
         });
 
+        const PRIOR = `INGRESE LAS ${D.sobreviven.length} SEÑALES PRIORITARIAS`;
+        const BOOT_N = 4;
         setTag(); drawProgress();
-        // partidas guardadas con versiones anteriores: sin "MODULO" en el historial
-        lv.log = lv.log.map(([t,c]) => [t.replace(/^M[OÓ]DULO\s*\d+\s*\.\s*/i, "")
-            .replace("CARGUE LOS PUNTOS QUE SOBREVIVEN, UNO POR LINEA.", `CARGUE LOS ${D.sobreviven.length} PUNTOS QUE SOBREVIVEN, UNO POR LINEA.`)
-            .replace("ESCRIBA FIN PARA VERIFICAR O BORRAR PARA EMPEZAR DE NUEVO.", "ESCRIBA BORRAR PARA EMPEZAR DE NUEVO."), c]);
+        // partidas guardadas con versiones anteriores: se sacan los textos que ya no van
+        const OLD4 = /^(RECEPTOR EN \(0, 0\)|HAY LECTURAS FALSAS|MARQUE LA LISTA|CARGUE LOS|ESCRIBA FIN PARA|ESCRIBA BORRAR PARA)/;
+        lv.log = lv.log.map(([t,c]) => [t.replace(/^M[OÓ]DULO\s*\d+\s*\.\s*/i, ""), c])
+                       .filter(([t]) => !OLD4.test(t))
+                       .map(([t,c]) => [t.replace(/^PUNTO (\d+)( O FIN)? >/, "SEÑAL $1 >"), c]);
+        if(lv.booted && !lv.log.some(([t]) => t === PRIOR)) lv.log.splice(Math.min(lv.log.length, BOOT_N), 0, [PRIOR, ""]);
         lv.log.forEach(([t,c]) => line(t, c, false));
         if(lv.phase === "fin"){ finish(); return; }
         if(lv.booted){ showPanel(); ask(); return; }
@@ -2199,12 +2213,9 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
         // arranque: receptor saturado (guiño a las alarmas 1201/1202 del Apollo 11)
         const BOOT = [
           ["RECEPTOR DE VIBRACIONES","dim"],
-          ["RECEPTOR EN (0, 0) . ANTENA AL NORTE","dim"],
           ["1202 PROGRAM ALARM","err"],
           ["RECEPTOR SATURADO: DEMASIADAS LECTURAS","err"],
-          ["1201 PROGRAM ALARM","err"],
-          ["HAY LECTURAS FALSAS MEZCLADAS CON LAS REALES.",""],
-          ["MARQUE LA LISTA EN EL PLANISFERIO Y LIMPIE LA SEÑAL.",""]
+          ["1201 PROGRAM ALARM","err"]
         ];
         input.disabled = true;
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2219,8 +2230,7 @@ html{box-sizing:border-box} body{margin:0} [hidden]{display:none!important} img{
           }else{
             lv.booted = true; save();
             showPanel();
-            line(`CARGUE LOS ${D.sobreviven.length} PUNTOS QUE SOBREVIVEN, UNO POR LINEA.`, "");
-            line("ESCRIBA BORRAR PARA EMPEZAR DE NUEVO.", "");
+            line(PRIOR, "");
             ask();
           }
         })();
